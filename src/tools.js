@@ -11,7 +11,7 @@ const execAsync = promisify(exec);
 function truncate(text, maxChars) {
   if (text.length <= maxChars) return text;
   const omitted = text.length - maxChars;
-  return `${text.slice(0, maxChars)}\n\n... [tronqué : ${omitted} caractères supplémentaires]`;
+  return `${text.slice(0, maxChars)}\n\n... [truncated: ${omitted} additional characters]`;
 }
 
 function toPosixRelative(workspace, fullPath) {
@@ -20,7 +20,7 @@ function toPosixRelative(workspace, fullPath) {
 }
 
 function logTool(name, details = '') {
-  const ts = new Date().toLocaleTimeString('fr-FR');
+  const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
   console.log(`[${ts}] 🔧 ${name}${details ? ` — ${details}` : ''}`);
 }
 
@@ -104,23 +104,21 @@ async function searchInDir(config, dirPath, regex, maxResults, results) {
 function validateCommand(config, command) {
   if (config.commandMode === 'disabled') {
     throw new Error(
-      'Exécution de commandes désactivée (commandMode="disabled" dans config.json).'
+      'Command execution is disabled (commandMode="disabled" in config.json).'
     );
   }
   if (config.commandMode === 'all') {
     return;
   }
 
-  // Allowlist mode: check the first token and block shell chaining operators
   const trimmed = command.trim();
   if (!trimmed) {
-    throw new Error('Commande vide.');
+    throw new Error('Empty command.');
   }
 
-  // Reject dangerous shell chaining / redirections in allowlist mode
   if (/[;&|`$<>]/.test(trimmed)) {
     throw new Error(
-      'Opérateurs shell (;, &, |, `, $, <, >) bloqués en mode allowlist. Utilise une commande simple ou passe commandMode à "all" dans config.json.'
+      'Shell chaining/redirection operators (;, &, |, `, $, <, >) are blocked in allowlist mode. Run a single command or set commandMode to "all" in config.json.'
     );
   }
 
@@ -128,7 +126,7 @@ function validateCommand(config, command) {
   const allowed = config.allowedCommands.map((c) => c.toLowerCase());
   if (!allowed.includes(firstToken)) {
     throw new Error(
-      `Commande "${firstToken}" non autorisée en mode allowlist. Commandes autorisées : ${config.allowedCommands.join(', ')}`
+      `Command "${firstToken}" is not allowed in allowlist mode. Allowed commands: ${config.allowedCommands.join(', ')}`
     );
   }
 }
@@ -138,9 +136,9 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'workspace_info',
     {
-      title: 'Infos du workspace',
+      title: 'Workspace Info',
       description:
-        'Affiche le chemin du projet actif, le système, les fichiers à la racine et la branche Git éventuelle. Appelle cet outil en premier pour découvrir le projet.',
+        'Shows the active project path, OS, Git branch (if any), and top-level directory listing. Call this tool first to inspect the project.',
       inputSchema: {},
     },
     async () => {
@@ -160,13 +158,13 @@ export function registerIdeTools(server, config) {
       }
 
       const info = [
-        `Workspace : ${config.workspace}`,
-        `OS : ${process.platform} (${process.arch})`,
-        `Node : ${process.version}`,
-        `Branche Git : ${gitBranch}`,
-        `Mode commandes : ${config.commandMode}`,
+        `Workspace: ${config.workspace}`,
+        `OS: ${process.platform} (${process.arch})`,
+        `Node: ${process.version}`,
+        `Git branch: ${gitBranch}`,
+        `Command mode: ${config.commandMode}`,
         '',
-        'Contenu racine :',
+        'Root entries:',
         ...topEntries.map((e) => `  - ${e}`),
       ].join('\n');
 
@@ -178,28 +176,28 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'list_files',
     {
-      title: 'Lister les fichiers',
+      title: 'List Files',
       description:
-        'Liste les fichiers et dossiers dans le workspace (ignore automatiquement node_modules, .git, dist, etc.).',
+        'Lists files and folders in the workspace (automatically ignores node_modules, .git, dist, etc.).',
       inputSchema: {
         path: z
           .string()
           .optional()
-          .describe('Sous-dossier relatif à lister (par défaut "." pour la racine).'),
+          .describe('Relative subdirectory to list (defaults to "." for root).'),
         maxDepth: z
           .number()
           .int()
           .min(0)
           .max(8)
           .optional()
-          .describe('Profondeur maximale de récursion (défaut : 3).'),
+          .describe('Maximum recursion depth (default: 3).'),
         maxEntries: z
           .number()
           .int()
           .min(1)
           .max(500)
           .optional()
-          .describe('Nombre maximum d’entrées retournées (défaut : 200).'),
+          .describe('Maximum number of entries returned (default: 200).'),
       },
     },
     async ({ path: relDir = '.', maxDepth = 3, maxEntries = 200 }) => {
@@ -209,7 +207,7 @@ export function registerIdeTools(server, config) {
       if (!stat.isDirectory()) {
         return {
           isError: true,
-          content: [{ type: 'text', text: `"${relDir}" n'est pas un dossier.` }],
+          content: [{ type: 'text', text: `"${relDir}" is not a directory.` }],
         };
       }
 
@@ -217,8 +215,8 @@ export function registerIdeTools(server, config) {
       await walkDir(config, target, { maxDepth, maxEntries }, results);
       const header =
         results.length >= maxEntries
-          ? `Affichage des ${maxEntries} premières entrées dans "${relDir}" (limite atteinte) :\n`
-          : `${results.length} entrées dans "${relDir}" :\n`;
+          ? `Showing first ${maxEntries} entries in "${relDir}" (limit reached):\n`
+          : `${results.length} entries in "${relDir}":\n`;
 
       return {
         content: [{ type: 'text', text: header + results.join('\n') }],
@@ -230,23 +228,23 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'read_file',
     {
-      title: 'Lire un fichier',
+      title: 'Read File',
       description:
-        'Lit le contenu d’un fichier du workspace avec numéros de lignes. Utilise startLine et endLine pour les gros fichiers.',
+        'Reads a file from the workspace with line numbers. Use startLine and endLine for large files.',
       inputSchema: {
-        path: z.string().describe('Chemin relatif du fichier à lire.'),
+        path: z.string().describe('Relative path of the file to read.'),
         startLine: z
           .number()
           .int()
           .min(1)
           .optional()
-          .describe('Première ligne à lire (1-indexée, inclus).'),
+          .describe('First line to read (1-based, inclusive).'),
         endLine: z
           .number()
           .int()
           .min(1)
           .optional()
-          .describe('Dernière ligne à lire (1-indexée, inclus).'),
+          .describe('Last line to read (1-based, inclusive).'),
       },
     },
     async ({ path: relFile, startLine, endLine }) => {
@@ -256,7 +254,7 @@ export function registerIdeTools(server, config) {
       if (!stat.isFile()) {
         return {
           isError: true,
-          content: [{ type: 'text', text: `"${relFile}" n'est pas un fichier.` }],
+          content: [{ type: 'text', text: `"${relFile}" is not a file.` }],
         };
       }
       if (stat.size > config.maxFileBytes * 3) {
@@ -265,7 +263,7 @@ export function registerIdeTools(server, config) {
           content: [
             {
               type: 'text',
-              text: `Fichier trop volumineux (${stat.size} octets). Lis-le par morceaux ou augmente maxFileBytes.`,
+              text: `File too large (${stat.size} bytes). Read it in chunks or increase maxFileBytes in config.json.`,
             },
           ],
         };
@@ -281,7 +279,7 @@ export function registerIdeTools(server, config) {
         numbered.push(`${i}: ${allLines[i - 1]}`);
       }
 
-      const header = `Fichier : ${toPosixRelative(config.workspace, target)} (lignes ${start}-${end} sur ${allLines.length})\n---\n`;
+      const header = `File: ${toPosixRelative(config.workspace, target)} (lines ${start}-${end} of ${allLines.length})\n---\n`;
       return {
         content: [{ type: 'text', text: truncate(header + numbered.join('\n'), config.maxOutputChars) }],
       };
@@ -292,12 +290,12 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'write_file',
     {
-      title: 'Créer ou remplacer un fichier',
+      title: 'Create or Overwrite File',
       description:
-        'Crée un nouveau fichier (et ses dossiers parents si besoin) ou remplace entièrement un fichier existant. Pour une petite modification, préfère edit_file.',
+        'Creates a new file (including parent directories if needed) or replaces an existing file. Prefer edit_file for small targeted changes.',
       inputSchema: {
-        path: z.string().describe('Chemin relatif du fichier à écrire.'),
-        content: z.string().describe('Contenu complet du fichier.'),
+        path: z.string().describe('Relative path of the file to write.'),
+        content: z.string().describe('Full file content.'),
       },
     },
     async ({ path: relFile, content }) => {
@@ -312,7 +310,7 @@ export function registerIdeTools(server, config) {
         content: [
           {
             type: 'text',
-            text: `${existed ? 'Fichier mis à jour' : 'Fichier créé'} : ${toPosixRelative(config.workspace, target)} (${lines} lignes, ${Buffer.byteLength(content, 'utf8')} octets).`,
+            text: `${existed ? 'Updated' : 'Created'} file: ${toPosixRelative(config.workspace, target)} (${lines} lines, ${Buffer.byteLength(content, 'utf8')} bytes).`,
           },
         ],
       };
@@ -323,24 +321,24 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'edit_file',
     {
-      title: 'Modifier un fichier (remplacement exact)',
+      title: 'Edit File (Exact Replace)',
       description:
-        'Remplace un ou plusieurs blocs de texte exacts dans un fichier existant. Plus rapide et plus sûr que write_file.',
+        'Replaces one or more exact text blocks in an existing file. Faster, safer, and uses fewer tokens than write_file.',
       inputSchema: {
-        path: z.string().describe('Chemin relatif du fichier à modifier.'),
+        path: z.string().describe('Relative path of the file to edit.'),
         edits: z
           .array(
             z.object({
-              oldText: z.string().describe('Texte exact à trouver dans le fichier.'),
-              newText: z.string().describe('Texte de remplacement.'),
+              oldText: z.string().describe('Exact text to match in the file.'),
+              newText: z.string().describe('Replacement text.'),
               replaceAll: z
                 .boolean()
                 .optional()
-                .describe('Si true, remplace toutes les occurrences (défaut : false, exige une occurrence unique).'),
+                .describe('If true, replace every occurrence (default: false, requires a unique match).'),
             })
           )
           .min(1)
-          .describe('Liste des remplacements à appliquer séquentiellement.'),
+          .describe('List of replacements to apply sequentially.'),
       },
     },
     async ({ path: relFile, edits }) => {
@@ -358,7 +356,7 @@ export function registerIdeTools(server, config) {
         if (!normOld) {
           return {
             isError: true,
-            content: [{ type: 'text', text: `Edit #${i + 1} invalide : oldText ne peut pas être vide.` }],
+            content: [{ type: 'text', text: `Invalid edit #${i + 1}: oldText cannot be empty.` }],
           };
         }
 
@@ -369,7 +367,7 @@ export function registerIdeTools(server, config) {
             content: [
               {
                 type: 'text',
-                text: `Edit #${i + 1} introuvable dans "${relFile}". Vérifie le texte exact avec read_file.`,
+                text: `Edit #${i + 1} not found in "${relFile}". Verify the exact text using read_file.`,
               },
             ],
           };
@@ -380,7 +378,7 @@ export function registerIdeTools(server, config) {
             content: [
               {
                 type: 'text',
-                text: `Edit #${i + 1} ambigu dans "${relFile}" (${count} occurrences trouvées). Ajoute plus de lignes de contexte ou mets replaceAll: true.`,
+                text: `Edit #${i + 1} is ambiguous in "${relFile}" (${count} matches found). Include more surrounding context or set replaceAll: true.`,
               },
             ],
           };
@@ -398,7 +396,7 @@ export function registerIdeTools(server, config) {
         content: [
           {
             type: 'text',
-            text: `${edits.length} modification(s) appliquée(s) avec succès dans ${toPosixRelative(config.workspace, target)}.`,
+            text: `Applied ${edits.length} edit(s) to ${toPosixRelative(config.workspace, target)}.`,
           },
         ],
       };
@@ -409,10 +407,10 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'delete_file',
     {
-      title: 'Supprimer un fichier ou dossier vide',
-      description: 'Supprime un fichier ou un dossier vide dans le workspace.',
+      title: 'Delete File or Empty Directory',
+      description: 'Deletes a file or an empty directory inside the workspace.',
       inputSchema: {
-        path: z.string().describe('Chemin relatif du fichier ou dossier vide à supprimer.'),
+        path: z.string().describe('Relative path of the file or empty directory to delete.'),
       },
     },
     async ({ path: relTarget }) => {
@@ -421,7 +419,7 @@ export function registerIdeTools(server, config) {
       if (target.toLowerCase() === config.workspace.toLowerCase()) {
         return {
           isError: true,
-          content: [{ type: 'text', text: 'Impossible de supprimer la racine du workspace.' }],
+          content: [{ type: 'text', text: 'Cannot delete the workspace root directory.' }],
         };
       }
 
@@ -436,7 +434,7 @@ export function registerIdeTools(server, config) {
         content: [
           {
             type: 'text',
-            text: `Supprimé : ${toPosixRelative(config.workspace, target)}`,
+            text: `Deleted: ${toPosixRelative(config.workspace, target)}`,
           },
         ],
       };
@@ -447,30 +445,30 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'search_text',
     {
-      title: 'Rechercher dans le code',
+      title: 'Search Code',
       description:
-        'Recherche une chaîne ou expression régulière dans tous les fichiers texte du workspace.',
+        'Searches for a string or regular expression across all text files in the workspace.',
       inputSchema: {
-        query: z.string().min(1).describe('Texte ou motif regex à rechercher.'),
+        query: z.string().min(1).describe('Text or regex pattern to search for.'),
         path: z
           .string()
           .optional()
-          .describe('Sous-dossier relatif dans lequel chercher (défaut : ".").'),
+          .describe('Relative subdirectory to search in (default: ".").'),
         isRegex: z
           .boolean()
           .optional()
-          .describe('Interpréter query comme une expression régulière (défaut : false).'),
+          .describe('Interpret query as a regular expression (default: false).'),
         caseSensitive: z
           .boolean()
           .optional()
-          .describe('Sensible à la casse (défaut : false).'),
+          .describe('Case-sensitive search (default: false).'),
         maxResults: z
           .number()
           .int()
           .min(1)
           .max(200)
           .optional()
-          .describe('Nombre maximum de lignes retournées (défaut : 50).'),
+          .describe('Maximum number of matching lines to return (default: 50).'),
       },
     },
     async ({
@@ -490,7 +488,7 @@ export function registerIdeTools(server, config) {
       } catch (err) {
         return {
           isError: true,
-          content: [{ type: 'text', text: `Regex invalide : ${err.message}` }],
+          content: [{ type: 'text', text: `Invalid regex: ${err.message}` }],
         };
       }
 
@@ -499,11 +497,11 @@ export function registerIdeTools(server, config) {
 
       if (results.length === 0) {
         return {
-          content: [{ type: 'text', text: `Aucun résultat pour "${query}" dans "${relDir}".` }],
+          content: [{ type: 'text', text: `No matches for "${query}" in "${relDir}".` }],
         };
       }
 
-      const text = `${results.length} correspondance(s)${results.length >= maxResults ? ' (limite atteinte)' : ''} :\n${results.join('\n')}`;
+      const text = `${results.length} match(es)${results.length >= maxResults ? ' (limit reached)' : ''}:\n${results.join('\n')}`;
       return {
         content: [{ type: 'text', text: truncate(text, config.maxOutputChars) }],
       };
@@ -514,18 +512,18 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'git_status_diff',
     {
-      title: 'Git status & diff',
+      title: 'Git Status & Diff',
       description:
-        'Affiche `git status --short` et optionnellement le diff des modifications en cours dans le workspace.',
+        'Runs `git status --short --branch` and optionally `git diff` to inspect current changes in the workspace.',
       inputSchema: {
         includeDiff: z
           .boolean()
           .optional()
-          .describe('Inclure `git diff` (défaut : true).'),
+          .describe('Include `git diff` output (default: true).'),
         staged: z
           .boolean()
           .optional()
-          .describe('Afficher le diff stagé (`--cached`) au lieu du diff non stagé.'),
+          .describe('Show staged diff (`--cached`) instead of unstaged diff.'),
       },
     },
     async ({ includeDiff = true, staged = false }) => {
@@ -536,7 +534,7 @@ export function registerIdeTools(server, config) {
           timeout: 10000,
         });
 
-        let out = `=== git status ===\n${statusOut.trim() || '(propre)'}`;
+        let out = `=== git status ===\n${statusOut.trim() || '(clean)'}`;
 
         if (includeDiff) {
           const diffCmd = staged ? 'git diff --cached' : 'git diff';
@@ -545,7 +543,7 @@ export function registerIdeTools(server, config) {
             timeout: 10000,
             maxBuffer: 2 * 1024 * 1024,
           });
-          out += `\n\n=== ${diffCmd} ===\n${diffOut.trim() || '(aucun diff)'}`;
+          out += `\n\n=== ${diffCmd} ===\n${diffOut.trim() || '(no diff)'}`;
         }
 
         return {
@@ -554,7 +552,7 @@ export function registerIdeTools(server, config) {
       } catch (err) {
         return {
           isError: true,
-          content: [{ type: 'text', text: `Erreur Git : ${err.stderr || err.message}` }],
+          content: [{ type: 'text', text: `Git error: ${err.stderr || err.message}` }],
         };
       }
     }
@@ -564,22 +562,22 @@ export function registerIdeTools(server, config) {
   server.registerTool(
     'run_command',
     {
-      title: 'Exécuter une commande',
+      title: 'Run Command',
       description:
-        'Exécute une commande de développement (build, tests, linter, git, etc.) dans le dossier du workspace et retourne stdout/stderr.',
+        'Runs a development command (build, tests, linter, git, etc.) inside the workspace and returns stdout/stderr.',
       inputSchema: {
-        command: z.string().min(1).describe('Commande à exécuter (ex: "npm test", "node index.js").'),
+        command: z.string().min(1).describe('Command to run (e.g., "npm test", "node index.js").'),
         cwd: z
           .string()
           .optional()
-          .describe('Sous-dossier relatif où exécuter la commande (défaut : racine du workspace).'),
+          .describe('Relative subdirectory to run the command in (default: workspace root).'),
         timeoutSeconds: z
           .number()
           .int()
           .min(1)
           .max(120)
           .optional()
-          .describe('Timeout en secondes (défaut : 30, max : 120).'),
+          .describe('Timeout in seconds (default: 30, max: 120).'),
       },
     },
     async ({ command, cwd = '.', timeoutSeconds = 30 }) => {
@@ -602,18 +600,18 @@ export function registerIdeTools(server, config) {
           maxBuffer: 2 * 1024 * 1024,
         });
 
-        const parts = [`Code de sortie : 0`];
+        const parts = [`Exit code: 0`];
         if (stdout?.trim()) parts.push(`--- STDOUT ---\n${stdout.trimEnd()}`);
         if (stderr?.trim()) parts.push(`--- STDERR ---\n${stderr.trimEnd()}`);
-        if (!stdout?.trim() && !stderr?.trim()) parts.push('(aucune sortie)');
+        if (!stdout?.trim() && !stderr?.trim()) parts.push('(no output)');
 
         return {
           content: [{ type: 'text', text: truncate(parts.join('\n\n'), config.maxOutputChars) }],
         };
       } catch (err) {
         const parts = [
-          `Code de sortie : ${err.code ?? 'erreur'}`,
-          err.killed ? '(interrompu par timeout)' : null,
+          `Exit code: ${err.code ?? 'error'}`,
+          err.killed ? '(terminated by timeout)' : null,
           err.stdout?.trim() ? `--- STDOUT ---\n${err.stdout.trimEnd()}` : null,
           err.stderr?.trim() ? `--- STDERR ---\n${err.stderr.trimEnd()}` : null,
           !err.stdout?.trim() && !err.stderr?.trim() ? err.message : null,

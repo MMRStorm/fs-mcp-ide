@@ -5,19 +5,19 @@ cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
     echo.
-    echo [ERREUR] Node.js n'est pas installe sur ce PC.
-    echo Telecharge la version LTS ici : https://nodejs.org
-    echo Puis relance LANCER.bat !
+    echo [ERROR] Node.js is not installed on this PC.
+    echo Download the LTS version here: https://nodejs.org
+    echo Then run START.bat again!
     echo.
     pause
     exit /b 1
 )
 
 if not exist "node_modules" (
-    echo Installation des dependances (premiere fois uniquement)...
+    echo Installing dependencies (first run only)...
     call npm install
     if errorlevel 1 (
-        echo [ERREUR] Echec de npm install.
+        echo [ERROR] npm install failed.
         pause
         exit /b 1
     )

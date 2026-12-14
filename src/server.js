@@ -42,8 +42,8 @@ function authMiddleware(req, res, next) {
     return next();
   }
 
-  const ts = new Date().toLocaleTimeString('fr-FR');
-  console.warn(`[${ts}] ⛔ Requête refusée (token manquant ou invalide) : ${req.method} ${req.path}`);
+  const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
+  console.warn(`[${ts}] ⛔ Request rejected (missing or invalid token): ${req.method} ${req.path}`);
   return res.status(401).json({
     jsonrpc: '2.0',
     error: {
@@ -94,21 +94,21 @@ app.get('/', (req, res) => {
 
   const publicUrl = process.env.MCP_PUBLIC_URL || '';
   const sseUrl = publicUrl ? `${publicUrl}/sse` : `http://127.0.0.1:${config.port}/sse`;
-  const systemPrompt = `Tu es connecté à mon projet local via le serveur MCP mon_ide_local.
-Règles de travail :
-1. Commence par appeler workspace_info ou list_files pour comprendre le projet avant de coder.
-2. Lis toujours un fichier avec read_file avant de le modifier.
-3. Applique tes modifications directement avec edit_file (ou write_file pour les nouveaux fichiers) au lieu de me demander de copier-coller.
-4. Après tes modifications, lance les vérifications/tests avec run_command et vérifie le résultat avec git_status_diff.
-5. Sois concis dans tes réponses et résume simplement les fichiers modifiés.`;
+  const systemPrompt = `You are connected to my local project via the MCP server local_ide.
+Working rules:
+1. Start by calling workspace_info or list_files to understand the project before writing code.
+2. Always read a file with read_file before editing it.
+3. Apply changes directly with edit_file (or write_file for new files) instead of asking me to copy-paste.
+4. After making changes, run checks/tests with run_command and review your changes with git_status_diff.
+5. Keep replies concise and summarize the modified files.`;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>France Student IA — MCP IDE Local</title>
+  <title>France Student AI — Local MCP IDE</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #090d16; color: #e5e7eb; margin: 0; padding: 32px 16px; }
     .wrap { max-width: 720px; margin: 0 auto; }
@@ -129,37 +129,37 @@ Règles de travail :
 <body>
   <div class="wrap">
     <div class="card">
-      <span class="badge ${publicUrl ? '' : 'warn'}">${publicUrl ? '● Tunnel HTTPS actif' : '● Mode local uniquement (pas de tunnel)'}</span>
-      <h1>France Student IA — MCP IDE Local</h1>
-      <p>Workspace actif : <code>${escapeHtml(config.workspace)}</code> · Mode commandes : <code>${escapeHtml(config.commandMode)}</code></p>
-      <p style="margin-bottom:0">Cette page n’est accessible que depuis ton PC (bloquée sur le tunnel public).</p>
+      <span class="badge ${publicUrl ? '' : 'warn'}">${publicUrl ? '● HTTPS Tunnel Active' : '● Local Mode Only (No Tunnel)'}</span>
+      <h1>France Student AI — Local MCP IDE</h1>
+      <p>Active workspace: <code>${escapeHtml(config.workspace)}</code> · Command mode: <code>${escapeHtml(config.commandMode)}</code></p>
+      <p style="margin-bottom:0">This setup page is accessible only from your computer (blocked over the public tunnel).</p>
     </div>
 
     <div class="card">
-      <h2>1. À coller dans France Student IA → Paramètres → MCP</h2>
-      <p><strong>Nom du serveur :</strong></p>
+      <h2>1. Paste into France Student AI → Settings → MCP</h2>
+      <p><strong>Server Name:</strong></p>
       <div class="row">
-        <input id="name" readonly value="mon_ide_local" />
-        <button onclick="copyEl('name', this)">Copier</button>
+        <input id="name" readonly value="local_ide" />
+        <button onclick="copyEl('name', this)">Copy</button>
       </div>
-      <p style="margin-top:14px"><strong>URL du serveur (Étape 1) :</strong></p>
+      <p style="margin-top:14px"><strong>Server URL (Step 1):</strong></p>
       <div class="row">
         <input id="url" readonly value="${escapeHtml(sseUrl)}" />
-        <button onclick="copyEl('url', this)">Copier</button>
+        <button onclick="copyEl('url', this)">Copy</button>
       </div>
-      <p style="margin-top:14px"><strong>Bearer Token (Étape 2 — Authentification) :</strong></p>
+      <p style="margin-top:14px"><strong>Bearer Token (Step 2 — Authentication):</strong></p>
       <div class="row">
         <input id="token" readonly value="${escapeHtml(config.token)}" />
-        <button onclick="copyEl('token', this)">Copier</button>
+        <button onclick="copyEl('token', this)">Copy</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>2. Instructions personnalisées (optionnel, recommandé)</h2>
-      <p>Crée un Projet dans France Student IA et colle ce texte pour qu’il modifie tes fichiers automatiquement :</p>
+      <h2>2. Custom Instructions (optional, recommended)</h2>
+      <p>Create a Project in France Student AI and paste this into its Custom Instructions so it acts like an autonomous IDE agent:</p>
       <textarea id="prompt" readonly>${escapeHtml(systemPrompt)}</textarea>
       <div class="row" style="justify-content:flex-end">
-        <button onclick="copyEl('prompt', this)">Copier le prompt</button>
+        <button onclick="copyEl('prompt', this)">Copy Prompt</button>
       </div>
     </div>
   </div>
@@ -168,7 +168,7 @@ Règles de travail :
       const el = document.getElementById(id);
       navigator.clipboard.writeText(el.value);
       const old = btn.textContent;
-      btn.textContent = 'Copié !';
+      btn.textContent = 'Copied!';
       setTimeout(() => btn.textContent = old, 1500);
     }
   </script>
@@ -180,10 +180,10 @@ Règles de travail :
 // 1. Legacy MCP SSE Transport (GET /sse + POST /messages)
 // ============================================================
 app.get('/sse', authMiddleware, async (req, res) => {
-  const ts = new Date().toLocaleTimeString('fr-FR');
-  console.log(`[${ts}] 🔌 Nouvelle connexion SSE`);
+  const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
+  console.log(`[${ts}] 🔌 New SSE connection`);
 
-  // Keep-alive headers for proxies/Cloudflare Tunnel
+  // Keep-alive headers for proxies / Cloudflare Tunnel
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('X-Accel-Buffering', 'no');
 
@@ -201,8 +201,8 @@ app.get('/sse', authMiddleware, async (req, res) => {
     clearInterval(keepAlive);
     sseSessions.delete(transport.sessionId);
     server.close().catch(() => {});
-    const endTs = new Date().toLocaleTimeString('fr-FR');
-    console.log(`[${endTs}] 🔌 Session SSE fermée (${transport.sessionId.slice(0, 8)})`);
+    const endTs = new Date().toLocaleTimeString('en-US', { hour12: false });
+    console.log(`[${endTs}] 🔌 SSE session closed (${transport.sessionId.slice(0, 8)})`);
   });
 
   try {
@@ -210,7 +210,7 @@ app.get('/sse', authMiddleware, async (req, res) => {
   } catch (err) {
     clearInterval(keepAlive);
     sseSessions.delete(transport.sessionId);
-    console.error('Erreur connexion SSE :', err);
+    console.error('SSE connection error:', err);
     if (!res.headersSent) {
       res.status(500).end('SSE connection error');
     }
@@ -226,7 +226,7 @@ app.post('/messages', authMiddleware, async (req, res) => {
       jsonrpc: '2.0',
       error: {
         code: -32000,
-        message: 'Session SSE introuvable ou expirée.',
+        message: 'SSE session not found or expired.',
       },
       id: req.body?.id ?? null,
     });
@@ -235,7 +235,7 @@ app.post('/messages', authMiddleware, async (req, res) => {
   try {
     await session.transport.handlePostMessage(req, res, req.body);
   } catch (err) {
-    console.error('Erreur handlePostMessage :', err);
+    console.error('handlePostMessage error:', err);
     if (!res.headersSent) {
       res.status(500).json({
         jsonrpc: '2.0',
@@ -252,7 +252,7 @@ app.post('/messages', authMiddleware, async (req, res) => {
 async function handleStreamableHttp(req, res) {
   const server = createMcpInstance();
   const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: undefined, // stateless: ultra-résilient derrière un tunnel
+    sessionIdGenerator: undefined, // stateless: resilient behind tunnels
   });
 
   res.on('close', () => {
@@ -264,7 +264,7 @@ async function handleStreamableHttp(req, res) {
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
   } catch (err) {
-    console.error('Erreur Streamable HTTP :', err);
+    console.error('Streamable HTTP error:', err);
     if (!res.headersSent) {
       res.status(500).json({
         jsonrpc: '2.0',
@@ -276,7 +276,7 @@ async function handleStreamableHttp(req, res) {
 }
 
 app.post('/mcp', authMiddleware, handleStreamableHttp);
-// Fallback: si un client tente Streamable HTTP directement sur /sse
+// Fallback: if a client tries Streamable HTTP directly on /sse
 app.post('/sse', authMiddleware, handleStreamableHttp);
 
 app.get('/mcp', authMiddleware, (_req, res) => {
@@ -294,15 +294,15 @@ app.delete('/mcp', authMiddleware, (_req, res) => {
 app.listen(config.port, '127.0.0.1', () => {
   console.log('');
   console.log('==============================================================');
-  console.log('  🚀 France Student IA — Serveur MCP IDE Local prêt !');
+  console.log('  🚀 France Student AI — Local MCP IDE Server Ready!');
   console.log('==============================================================');
   console.log(`  📁 Workspace     : ${config.workspace}`);
   console.log(`  🌐 Local SSE     : http://127.0.0.1:${config.port}/sse`);
   console.log(`  🌐 Local HTTP    : http://127.0.0.1:${config.port}/mcp`);
-  console.log(`  🔒 Mode commandes: ${config.commandMode}`);
+  console.log(`  🔒 Command mode  : ${config.commandMode}`);
   console.log(`  🔑 Bearer Token  : ${config.token}`);
   console.log(`  ⚙️  Config        : ${config.configPath}`);
   console.log('==============================================================');
-  console.log('  En attente des appels de France Student IA...');
+  console.log('  Waiting for tool calls...');
   console.log('');
 });

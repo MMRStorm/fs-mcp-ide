@@ -1,7 +1,7 @@
 {
-  "workspace": "/chemin/vers/ton-projet",
+  "workspace": "/path/to/your-project",
   "port": 3001,
-  "token": "fs_mcp_genere_automatiquement_au_premier_lancement",
+  "token": "fs_mcp_auto_generated_on_first_run",
   "commandMode": "allowlist",
   "allowedCommands": [
     "npm",

@@ -12,7 +12,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ScriptDir
 
 if (-not (Test-Path (Join-Path $ScriptDir "node_modules"))) {
-    Write-Host "Installation des dependances npm..." -ForegroundColor Cyan
+    Write-Host "Installing npm dependencies..." -ForegroundColor Cyan
     npm install
 }
 

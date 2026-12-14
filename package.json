@@ -1,7 +1,7 @@
 {
   "name": "fs-mcp-ide",
   "version": "1.0.0",
-  "description": "Serveur MCP local sécurisé pour connecter ton workspace IDE à France Student IA",
+  "description": "Secure local MCP server to connect your IDE workspace to France Student AI",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -68,7 +68,7 @@ export function loadConfig(cliArgs = process.argv.slice(2)) {
     try {
       fileConfig = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
     } catch (err) {
-      throw new Error(`Impossible de lire config.json : ${err.message}`);
+      throw new Error(`Failed to parse config.json: ${err.message}`);
     }
   }
 
@@ -146,7 +146,7 @@ export function loadConfig(cliArgs = process.argv.slice(2)) {
   }
 
   if (!fs.existsSync(workspace) || !fs.statSync(workspace).isDirectory()) {
-    throw new Error(`Le dossier workspace n'existe pas ou n'est pas un dossier : ${workspace}`);
+    throw new Error(`Workspace folder does not exist or is not a directory: ${workspace}`);
   }
 
   return {
@@ -165,7 +165,7 @@ export function loadConfig(cliArgs = process.argv.slice(2)) {
 
 /**
  * Resolves a relative or absolute path strictly inside config.workspace.
- * Prevents path traversal (../) and symlink escapes.
+ * Prevents path traversal (../) outside the workspace root.
  */
 export function resolveSafePath(config, targetPath = '.') {
   const cleaned = targetPath === '' ? '.' : targetPath;
@@ -185,10 +185,10 @@ export function resolveSafePath(config, targetPath = '.') {
       : resolved.startsWith(rootWithSep);
 
   if (!isSameRoot && !isInside) {
-    throw new Error(`Accès refusé : le chemin "${targetPath}" sort du workspace autorisé.`);
+    throw new Error(`Access denied: path "${targetPath}" escapes the allowed workspace.`);
   }
 
-  // Block sensitive files by default (.env, private keys, server config)
+  // Block sensitive files by default (.env, private keys)
   if (!config.allowSensitiveFiles) {
     const base = path.basename(resolved).toLowerCase();
     if (
@@ -200,7 +200,7 @@ export function resolveSafePath(config, targetPath = '.') {
       base === 'id_ed25519'
     ) {
       throw new Error(
-        `Accès refusé par sécurité sur "${targetPath}" (fichier sensible). Active allowSensitiveFiles dans config.json si besoin.`
+        `Access denied for safety on "${targetPath}" (sensitive file). Set allowSensitiveFiles: true in config.json if needed.`
       );
     }
   }

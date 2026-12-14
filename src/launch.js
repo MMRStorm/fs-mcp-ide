@@ -43,13 +43,13 @@ function getCloudflaredDownloadUrl() {
     if (process.arch === 'arm64') return `${base}cloudflared-linux-arm64`;
     return `${base}cloudflared-linux-amd64`;
   }
-  return null; // macOS uses brew or tgz
+  return null; // macOS uses brew
 }
 
 function downloadFile(url, destPath) {
   return new Promise((resolve, reject) => {
     const request = (currentUrl, redirects = 0) => {
-      if (redirects > 5) return reject(new Error('Trop de redirections'));
+      if (redirects > 5) return reject(new Error('Too many redirects'));
       https
         .get(currentUrl, { headers: { 'User-Agent': 'fs-mcp-ide' } }, (res) => {
           if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
@@ -58,7 +58,7 @@ function downloadFile(url, destPath) {
           }
           if (res.statusCode !== 200) {
             res.resume();
-            return reject(new Error(`Erreur HTTP ${res.statusCode} lors du téléchargement`));
+            return reject(new Error(`HTTP ${res.statusCode} while downloading`));
           }
           fs.mkdirSync(path.dirname(destPath), { recursive: true });
           const tmpPath = destPath + '.tmp';
@@ -90,7 +90,7 @@ function openWindowsFolderPicker(initialDir) {
   const psScript = `
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dialog.Description = 'Choisis le dossier de ton projet a connecter a France Student IA'
+    $dialog.Description = 'Select the project folder to connect to France Student AI'
     $dialog.UseDescriptionForTitle = $true
     if (Test-Path '${escapedInit}') { $dialog.SelectedPath = '${escapedInit}' }
     $result = $dialog.ShowDialog()
@@ -116,32 +116,32 @@ async function pickWorkspaceInteractive(currentConfig, cliHadWorkspace) {
 
     console.log('');
     console.log('==============================================================');
-    console.log('  📁 Choix du dossier projet (workspace)');
+    console.log('  📁 Select Project Folder (Workspace)');
     console.log('==============================================================');
 
     if (isDefaultSelf) {
-      console.log('  Aucun dossier projet configuré pour le moment.');
+      console.log('  No project folder configured yet.');
       if (process.platform === 'win32') {
         const answer = (
-          await rl.question('  Appuie sur [Entrée] pour ouvrir le sélecteur de dossier (ou colle un chemin) : ')
+          await rl.question('  Press [Enter] to open the folder picker (or paste a path): ')
         ).trim();
         if (answer) {
           return path.resolve(answer.replace(/^["']|["']$/g, ''));
         }
         const picked = openWindowsFolderPicker(process.env.USERPROFILE || PROJECT_ROOT);
         if (picked) return picked;
-        console.log(`  Aucun dossier choisi → utilisation de : ${currentConfig.workspace}`);
+        console.log(`  No folder selected -> using: ${currentConfig.workspace}`);
         return currentConfig.workspace;
       } else {
         const answer = (
-          await rl.question(`  Chemin de ton dossier projet [Entrée = ${currentConfig.workspace}] : `)
+          await rl.question(`  Path to your project folder [Enter = ${currentConfig.workspace}]: `)
         ).trim();
         return answer ? path.resolve(answer.replace(/^["']|["']$/g, '')) : currentConfig.workspace;
       }
     } else {
-      console.log(`  Dernier projet utilisé : ${currentConfig.workspace}`);
+      console.log(`  Last used project: ${currentConfig.workspace}`);
       const answer = (
-        await rl.question('  [Entrée] garder ce dossier | [c] en choisir un autre | ou colle un chemin : ')
+        await rl.question('  [Enter] keep this folder | [c] choose another | or paste a path: ')
       ).trim();
 
       if (!answer) return currentConfig.workspace;
@@ -150,7 +150,7 @@ async function pickWorkspaceInteractive(currentConfig, cliHadWorkspace) {
           const picked = openWindowsFolderPicker(currentConfig.workspace);
           if (picked) return picked;
         } else {
-          const newPath = (await rl.question('  Nouveau chemin du dossier projet : ')).trim();
+          const newPath = (await rl.question('  New project folder path: ')).trim();
           if (newPath) return path.resolve(newPath.replace(/^["']|["']$/g, ''));
         }
         return currentConfig.workspace;
@@ -168,37 +168,37 @@ async function ensureCloudflared() {
 
   const url = getCloudflaredDownloadUrl();
   if (!url) {
-    console.log('\n⚠️  cloudflared introuvable.');
+    console.log('\n⚠️  cloudflared not found.');
     if (process.platform === 'darwin') {
-      console.log('   Installe-le avec : brew install cloudflared');
+      console.log('   Install it with: brew install cloudflared');
     }
     return null;
   }
 
-  console.log('\n🌐 cloudflared n’est pas encore installé (nécessaire pour le tunnel HTTPS gratuit).');
+  console.log('\n🌐 cloudflared is not installed yet (needed for the free HTTPS tunnel).');
   if (process.stdin.isTTY) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const ans = (
-      await rl.question('   Télécharger automatiquement le binaire officiel Cloudflare dans ./bin/ ? [O/n] : ')
+      await rl.question('   Automatically download the official Cloudflare binary into ./bin/? [Y/n]: ')
     )
       .trim()
       .toLowerCase();
     rl.close();
-    if (ans === 'n' || ans === 'non') return null;
+    if (ans === 'n' || ans === 'no') return null;
   }
 
   const dest = path.join(
     BIN_DIR,
     process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'
   );
-  console.log('   Téléchargement en cours (environ 35 Mo, une seule fois)...');
+  console.log('   Downloading (~35 MB, one-time setup)...');
   try {
     await downloadFile(url, dest);
-    console.log('   ✅ cloudflared prêt !\n');
+    console.log('   ✅ cloudflared ready!\n');
     return dest;
   } catch (err) {
-    console.error(`   ❌ Échec du téléchargement : ${err.message}`);
-    console.log('   Tu peux l’installer manuellement avec : winget install Cloudflare.cloudflared\n');
+    console.error(`   ❌ Download failed: ${err.message}`);
+    console.log('   You can install it manually with: winget install Cloudflare.cloudflared\n');
     return null;
   }
 }
@@ -280,7 +280,7 @@ async function main() {
   const chosenWorkspace = await pickWorkspaceInteractive(initialConfig, cliHadWorkspace);
 
   if (!fs.existsSync(chosenWorkspace) || !fs.statSync(chosenWorkspace).isDirectory()) {
-    console.error(`\n❌ Dossier introuvable : ${chosenWorkspace}`);
+    console.error(`\n❌ Folder not found: ${chosenWorkspace}`);
     process.exit(1);
   }
 
@@ -292,7 +292,7 @@ async function main() {
   if (!noTunnel) {
     const cfPath = await ensureCloudflared();
     if (cfPath) {
-      console.log('🔗 Ouverture du tunnel HTTPS Cloudflare...');
+      console.log('🔗 Opening Cloudflare HTTPS tunnel...');
       const tunnel = await startTunnel(cfPath, initialConfig.port);
       tunnelProc = tunnel.proc;
       publicUrl = tunnel.url;
@@ -306,26 +306,30 @@ async function main() {
     MCP_PUBLIC_URL: publicUrl || '',
   };
 
-  const serverProc = spawn(process.execPath, [path.join(__dirname, 'server.js'), ...filteredArgs, '--workspace', chosenWorkspace], {
-    stdio: 'inherit',
-    env,
-  });
+  const serverProc = spawn(
+    process.execPath,
+    [path.join(__dirname, 'server.js'), ...filteredArgs, '--workspace', chosenWorkspace],
+    {
+      stdio: 'inherit',
+      env,
+    }
+  );
 
   if (publicUrl) {
     const sseUrl = `${publicUrl}/sse`;
     const copied = copyToClipboard(sseUrl);
     setTimeout(() => {
       console.log('==============================================================');
-      console.log('  ✅ PRÊT À CONNECTER DANS FRANCE STUDENT IA (Paramètres → MCP)');
+      console.log('  ✅ READY TO CONNECT IN FRANCE STUDENT AI (Settings → MCP)');
       console.log('==============================================================');
-      console.log(`  1. Nom            : mon_ide_local`);
-      console.log(`  2. URL du serveur : ${sseUrl}${copied ? '  (copiée !)' : ''}`);
-      console.log(`  3. Bearer Token   : ${initialConfig.token}`);
+      console.log(`  1. Name         : local_ide`);
+      console.log(`  2. Server URL   : ${sseUrl}${copied ? '  (copied!)' : ''}`);
+      console.log(`  3. Bearer Token : ${initialConfig.token}`);
       console.log('--------------------------------------------------------------');
-      console.log(`  💡 Page d’aide 1-clic (copier URL/Token/Prompt) :`);
+      console.log(`  💡 1-click local helper page (copy URL / Token / Prompt):`);
       console.log(`     http://127.0.0.1:${initialConfig.port}`);
       console.log('==============================================================');
-      console.log('  Appuie sur Ctrl+C pour tout arrêter proprement.');
+      console.log('  Press Ctrl+C to stop both server and tunnel cleanly.');
       console.log('');
     }, 400);
   }
@@ -340,7 +344,7 @@ async function main() {
   };
 
   process.on('SIGINT', () => {
-    console.log('\n🛑 Arrêt du serveur MCP et fermeture du tunnel...');
+    console.log('\n🛑 Stopping MCP server and closing tunnel...');
     cleanup();
     process.exit(0);
   });
@@ -357,6 +361,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('❌ Erreur fatale :', err.message);
+  console.error('❌ Fatal error:', err.message);
   process.exit(1);
 });
