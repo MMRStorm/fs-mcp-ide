@@ -403,7 +403,33 @@ export function registerIdeTools(server, config) {
     }
   );
 
-  // 6. delete_file
+  // 6. create_directory
+  server.registerTool(
+    'create_directory',
+    {
+      title: 'Create Directory',
+      description:
+        'Creates a new directory (including nested parent directories) inside the workspace.',
+      inputSchema: {
+        path: z.string().describe('Relative path of the directory to create (e.g., "Astra" or "src/utils").'),
+      },
+    },
+    async ({ path: relDir }) => {
+      logTool('create_directory', relDir);
+      const target = resolveSafePath(config, relDir);
+      await fs.mkdir(target, { recursive: true });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Directory ready: ${toPosixRelative(config.workspace, target)}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // 7. delete_file
   server.registerTool(
     'delete_file',
     {

@@ -13,6 +13,21 @@ app.set('trust proxy', 1);
 app.use(cors({ origin: '*', exposedHeaders: ['Mcp-Session-Id'] }));
 app.use(express.json({ limit: '4mb' }));
 
+// Log all incoming MCP requests so you can see live traffic from France Student AI
+app.use((req, res, next) => {
+  if (req.path === '/health' || (req.path === '/' && isDirectLocalhost(req))) {
+    return next();
+  }
+  const ts = new Date().toLocaleTimeString('en-US', { hour12: false });
+  const rpcMethod = req.body && typeof req.body === 'object' ? req.body.method : null;
+  res.on('finish', () => {
+    console.log(
+      `[${ts}] 📡 ${req.method} ${req.path}${rpcMethod ? ` (${rpcMethod})` : ''} → ${res.statusCode}`
+    );
+  });
+  next();
+});
+
 // Active Legacy SSE sessions: sessionId -> { transport, server }
 const sseSessions = new Map();
 
@@ -250,9 +265,16 @@ app.post('/messages', authMiddleware, async (req, res) => {
 // 2. Modern MCP Streamable HTTP Transport (POST /mcp & POST /sse fallback)
 // ============================================================
 async function handleStreamableHttp(req, res) {
+  // Normalize Accept header for clients that only send application/json or */*
+  const accept = String(req.headers.accept || '');
+  if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
+    req.headers.accept = 'application/json, text/event-stream';
+  }
+
   const server = createMcpInstance();
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // stateless: resilient behind tunnels
+    enableJsonResponse: true,
   });
 
   res.on('close', () => {

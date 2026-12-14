@@ -74,6 +74,7 @@ Working rules:
 | `read_file` | Read files with line numbers (`startLine` / `endLine`) |
 | `write_file` | Create or overwrite files (creates parent directories automatically) |
 | `edit_file` | Targeted exact search-and-replace edits (saves tokens) |
+| `create_directory` | Create a new directory (including nested folders) |
 | `delete_file` | Delete a file or empty directory |
 | `search_text` | Recursive text or regex search across the workspace |
 | `git_status_diff` | `git status` + `git diff` to review edits |
