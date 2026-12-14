@@ -1,0 +1,21 @@
+{
+  "name": "fs-mcp-ide",
+  "version": "1.0.0",
+  "description": "Serveur MCP local sécurisé pour connecter ton workspace IDE à France Student IA",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MMRStorm/fs-mcp-ide.git"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "zod": "^3.25.0"
+  }
+}

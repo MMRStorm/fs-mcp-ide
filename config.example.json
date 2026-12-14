@@ -1,0 +1,42 @@
+{
+  "workspace": "/chemin/vers/ton-projet",
+  "port": 3001,
+  "token": "fs_mcp_genere_automatiquement_au_premier_lancement",
+  "commandMode": "allowlist",
+  "allowedCommands": [
+    "npm",
+    "npx",
+    "pnpm",
+    "yarn",
+    "bun",
+    "node",
+    "tsc",
+    "tsx",
+    "vitest",
+    "jest",
+    "eslint",
+    "prettier",
+    "git",
+    "python",
+    "py",
+    "pip",
+    "pytest",
+    "uv",
+    "cargo",
+    "go",
+    "dotnet"
+  ],
+  "ignoredDirs": [
+    "node_modules",
+    ".git",
+    ".next",
+    "dist",
+    "build",
+    "coverage",
+    ".venv",
+    "__pycache__"
+  ],
+  "allowSensitiveFiles": false,
+  "maxFileBytes": 200000,
+  "maxOutputChars": 20000
+}
