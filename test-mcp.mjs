@@ -34,6 +34,24 @@ try {
   const health = await waitForHealth();
   console.log('1. Health OK:', JSON.stringify(health));
 
+  // Test 1b: Local setup page works directly on localhost
+  const localPage = await fetch(`http://127.0.0.1:${PORT}/`);
+  const localHtml = await localPage.text();
+  if (!localHtml.includes(TEST_TOKEN)) {
+    throw new Error('Local setup page should display token on direct localhost');
+  }
+  console.log('1b. Direct localhost setup page OK');
+
+  // Test 1c: Proxied request (simulating Cloudflare tunnel) must NEVER expose token
+  const proxiedPage = await fetch(`http://127.0.0.1:${PORT}/`, {
+    headers: { 'cf-ray': 'fake-ray-123', 'x-forwarded-for': '8.8.8.8' },
+  });
+  const proxiedText = await proxiedPage.text();
+  if (proxiedText.includes(TEST_TOKEN)) {
+    throw new Error('SECURITY FAILURE: token leaked when proxy headers present!');
+  }
+  console.log('1c. Proxy/tunnel secret protection OK');
+
   // Test 2: Unauthorized request should be 401
   const unauth = await fetch(`http://127.0.0.1:${PORT}/mcp`, {
     method: 'POST',

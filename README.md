@@ -1,131 +1,102 @@
-# France Student IA — Serveur MCP IDE Local (`fs-mcp-ide`)
+# France Student IA — MCP IDE Local (`fs-mcp-ide`)
 
-Connecte **France Student IA** (ou n'importe quel client MCP distant) directement à ton dossier de projet local pour que l'IA puisse **lire, chercher, modifier tes fichiers et lancer tes commandes de dev automatiquement** pendant que tu gardes VS Code (ou ton éditeur) ouvert à côté — sans avoir besoin de clé API.
-
----
-
-## Prérequis
-
-1. **Node.js 18+** ([nodejs.org](https://nodejs.org))
-2. **Cloudflare Tunnel (`cloudflared`)** pour exposer ton serveur local en HTTPS (gratuit, sans compte requis) :
-   - **Windows (PowerShell)** :
-     ```powershell
-     winget install Cloudflare.cloudflared
-     ```
-     *(Ferme puis rouvre PowerShell après l'installation.)*
-   - **macOS (Homebrew)** :
-     ```bash
-     brew install cloudflared
-     ```
-   - **Linux** : voir [la documentation Cloudflare](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+Transforme **France Student IA** en véritable assistant IDE qui **lit, modifie tes fichiers et lance tes commandes localement** pendant que tu gardes VS Code ouvert à côté — **sans clé API**, grâce aux serveurs MCP intégrés.
 
 ---
 
-## Installation
+## Démarrage ultra-rapide (30 secondes)
+
+**Prérequis unique :** [Node.js 18+](https://nodejs.org) (gratuit).
+
+### Option A — Sur Windows (le plus simple : double-clic)
+
+1. Télécharge ce repo (**Code → Download ZIP**, puis décompresse) ou fais `git clone https://github.com/MMRStorm/fs-mcp-ide.git`.
+2. **Double-clique sur `LANCER.bat`**.
+3. Laisse-toi guider :
+   - Installe les dépendances automatiquement la première fois.
+   - Ouvre une fenêtre Windows pour choisir ton dossier projet (et s'en souvient pour la fois suivante).
+   - Télécharge automatiquement `cloudflared` (binaire officiel Cloudflare, sans droits admin) si tu ne l'as pas encore.
+   - Ouvre le tunnel HTTPS et **copie automatiquement l'URL MCP** dans ton presse-papier.
+   - Ouvre une page locale sur **http://127.0.0.1:3001** avec des boutons « Copier » en 1 clic pour l'URL, le Token et le prompt.
+
+### Option B — En ligne de commande (Windows / macOS / Linux)
 
 ```bash
 git clone https://github.com/MMRStorm/fs-mcp-ide.git
 cd fs-mcp-ide
 npm install
+npm start -- "/chemin/vers/ton-projet"
 ```
+
+*(Sur macOS, installe `cloudflared` une seule fois avec `brew install cloudflared`. Tu peux aussi lancer `./start.sh` sur macOS/Linux.)*
 
 ---
 
-## Lancement
+## Connecter à France Student IA (une seule fois)
 
-### Sur Windows (script tout-en-un)
-
-Pointe le script vers le dossier du projet sur lequel tu veux travailler :
-
-```powershell
-.\start.ps1 "C:\chemin\vers\ton-projet"
-```
-
-Le script :
-1. Génère automatiquement un **Bearer Token** aléatoire (sauvegardé dans `config.json`).
-2. Ouvre le tunnel HTTPS Cloudflare et affiche l'URL `https://xxxx.trycloudflare.com/sse`.
-3. Affiche en direct chaque outil appelé par l'IA dans le terminal.
-4. Coupe proprement le tunnel dès que tu fais `Ctrl + C`.
-
-### Sur macOS / Linux (ou manuellement)
-
-Dans un premier terminal :
-```bash
-node src/server.js --workspace /chemin/vers/ton-projet
-```
-
-Dans un second terminal :
-```bash
-cloudflared tunnel --url http://127.0.0.1:3001
-```
-
----
-
-## Configuration dans France Student IA
-
-Va dans **Paramètres → MCP → Ajouter un serveur** :
+Dans France Student IA → **Paramètres → MCP → Ajouter un serveur** :
 
 1. **Étape 1 — Serveur**
-   - **Nom** : `mon_ide_local` (lettres, chiffres, `_` et `-` uniquement)
-   - **URL du serveur** : colle `https://xxxx.trycloudflare.com/sse`
-     *(Le serveur supporte à la fois **SSE** sur `/sse` et **Streamable HTTP** sur `/mcp` et `POST /sse`.)*
+   - **Nom** : `mon_ide_local`
+   - **URL du serveur** : colle l'URL `https://xxxx.trycloudflare.com/sse` affichée au lancement (ou sur `http://127.0.0.1:3001`).
 2. **Étape 2 — Authentification**
-   - Renseigne le **Bearer Token** (`fs_mcp_...`) affiché dans ton terminal (et stocké dans `config.json`).
+   - Colle ton **Bearer Token** (`fs_mcp_...`) affiché au lancement (sauvegardé dans `config.json`, il ne change plus).
 3. **Étape 3 — Paramètres**
    - Active le serveur MCP.
 
-> **Astuce :** L'URL `trycloudflare.com` change à chaque redémarrage (le token reste identique dans `config.json`). Pour une URL fixe permanente, tu peux créer un Cloudflare Named Tunnel gratuit ou utiliser **Tailscale Funnel**.
+> **Astuce :** L'URL temporaire `trycloudflare.com` change à chaque redémarrage (pas le token). Il te suffit de remplacer l'URL dans Paramètres → MCP. Si tu veux une URL fixe permanente, tu peux lancer `npm run server` avec un Cloudflare Named Tunnel ou **Tailscale Funnel**.
 
 ---
 
-## Outils exposés à l'IA
+## Bonus : le faire coder tout seul comme Cursor / Cline
 
-| Outil | Description |
-|---|---|
-| `workspace_info` | Infos projet, branche Git, liste racine |
-| `list_files` | Arborescence du projet (ignore `node_modules`, `.git`, `dist`…) |
-| `read_file` | Lecture de fichier avec numéros de lignes (`startLine` / `endLine`) |
-| `write_file` | Création ou remplacement complet d'un fichier |
-| `edit_file` | Modification ciblée par remplacement exact (économise des tokens) |
-| `delete_file` | Suppression d'un fichier ou dossier vide |
-| `search_text` | Recherche texte ou regex dans tout le workspace |
-| `git_status_diff` | `git status` + `git diff` pour inspecter les modifications |
-| `run_command` | Exécution de commandes de dev (`npm`, `node`, `pytest`, `git`, etc.) |
-
----
-
-## Prompt recommandé (Instructions personnalisées)
-
-Dans France Student IA, crée un **Projet** et colle ceci dans ses **Instructions personnalisées** pour que l'IA agisse comme un vrai agent IDE :
+Dans France Student IA, crée un **Projet** et colle ceci dans **Instructions personnalisées** (également copiable en 1 clic sur `http://127.0.0.1:3001`) :
 
 ```text
-Tu es connecté à mon projet local via le serveur MCP `mon_ide_local`.
+Tu es connecté à mon projet local via le serveur MCP mon_ide_local.
 Règles de travail :
-1. Commence par appeler `workspace_info` ou `list_files` pour comprendre le projet avant de coder.
-2. Lis toujours un fichier avec `read_file` avant de le modifier.
-3. Applique tes modifications directement avec `edit_file` (ou `write_file` pour les nouveaux fichiers) au lieu de me demander de copier-coller.
-4. Après tes modifications, lance les vérifications/tests avec `run_command` et vérifie le résultat avec `git_status_diff`.
+1. Commence par appeler workspace_info ou list_files pour comprendre le projet avant de coder.
+2. Lis toujours un fichier avec read_file avant de le modifier.
+3. Applique tes modifications directement avec edit_file (ou write_file pour les nouveaux fichiers) au lieu de me demander de copier-coller.
+4. Après tes modifications, lance les vérifications/tests avec run_command et vérifie le résultat avec git_status_diff.
 5. Sois concis dans tes réponses et résume simplement les fichiers modifiés.
 ```
 
 ---
 
-## Sécurité
+## Outils disponibles pour l'IA
 
-Le fichier `config.json` (créé automatiquement au premier lancement, voir `config.example.json`) permet d'ajuster les réglages :
-
-- **Authentification obligatoire** : toute requête sans Bearer Token valide reçoit `401 Unauthorized`.
-- **Isolation stricte** : impossible d'accéder à des fichiers hors du dossier `workspace` (`../` bloqué).
-- **Fichiers sensibles protégés par défaut** : `.env`, `.pem`, `.key`, `id_rsa` sont bloqués (modifiable via `"allowSensitiveFiles": true`).
-- **Mode commandes contrôlé** : par défaut `"commandMode": "allowlist"` (autorise les commandes de dev courantes sans chaînage shell `; & |`). Modifiable en `"all"` ou `"disabled"` dans `config.json` ou avec `-CommandMode disabled`.
-- **Pense à fermer le terminal (`Ctrl + C`)** quand tu as fini de coder pour couper immédiatement le tunnel public.
+| Outil | Rôle |
+|---|---|
+| `workspace_info` | Dossier actif, branche Git, contenu racine |
+| `list_files` | Arborescence (ignore `node_modules`, `.git`, `dist`…) |
+| `read_file` | Lecture avec numéros de lignes (`startLine` / `endLine`) |
+| `write_file` | Création ou remplacement complet d'un fichier |
+| `edit_file` | Édition chirurgicale par remplacement exact (économise des tokens) |
+| `delete_file` | Suppression d'un fichier ou dossier vide |
+| `search_text` | Recherche texte / regex dans le projet |
+| `git_status_diff` | `git status` + `git diff` |
+| `run_command` | Lancement de commandes dev (`npm`, `node`, `pytest`, `git`, etc.) |
 
 ---
 
-## Tests
+## Sécurité
+
+* **Bearer Token obligatoire** sur `/sse`, `/messages` et `/mcp` (`401 Unauthorized` sinon).
+* **Page d'aide `http://127.0.0.1:3001` strictement locale** : inaccessible depuis le tunnel public (aucun token n'est exposé sur Internet).
+* **Bac à sable workspace** : tout accès hors du dossier projet (`../`) et aux fichiers sensibles (`.env`, `.key`, `.pem`, `id_rsa`) est bloqué par défaut.
+* **Commandes encadrées** : mode `"allowlist"` par défaut dans `config.json` (configurable en `"all"` ou `"disabled"`).
+* **Fermeture propre** : `Ctrl + C` (ou fermer la fenêtre) coupe immédiatement le serveur et le tunnel.
+
+---
+
+## Commandes utiles
 
 ```bash
-npm test
+npm start                     # Lance le serveur + sélecteur de dossier + tunnel HTTPS
+npm start -- --no-tunnel      # Lance sans tunnel (si tu utilises Tailscale / ton propre proxy)
+npm run server                # Lance uniquement le serveur MCP
+npm test                      # Exécute les tests automatiques (auth, SSE, HTTP, sécurité)
 ```
 
 ## Licence

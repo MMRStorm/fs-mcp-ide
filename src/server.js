@@ -63,6 +63,119 @@ app.get('/health', (_req, res) => {
   });
 });
 
+function isDirectLocalhost(req) {
+  const host = String(req.headers.host || '').toLowerCase();
+  const isLocalHostHeader =
+    host === `127.0.0.1:${config.port}` || host === `localhost:${config.port}`;
+  const hasProxyHeaders = Boolean(
+    req.headers['cf-ray'] ||
+      req.headers['cf-connecting-ip'] ||
+      req.headers['x-forwarded-for'] ||
+      req.headers['x-forwarded-host']
+  );
+  const remote = req.socket?.remoteAddress || '';
+  const isLoopback = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+  return isLocalHostHeader && !hasProxyHeaders && isLoopback;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Localhost-only 1-click setup page (returns plain JSON without secrets if reached via tunnel)
+app.get('/', (req, res) => {
+  if (!isDirectLocalhost(req)) {
+    return res.json({ status: 'ok', name: 'fs-mcp-ide' });
+  }
+
+  const publicUrl = process.env.MCP_PUBLIC_URL || '';
+  const sseUrl = publicUrl ? `${publicUrl}/sse` : `http://127.0.0.1:${config.port}/sse`;
+  const systemPrompt = `Tu es connecté à mon projet local via le serveur MCP mon_ide_local.
+Règles de travail :
+1. Commence par appeler workspace_info ou list_files pour comprendre le projet avant de coder.
+2. Lis toujours un fichier avec read_file avant de le modifier.
+3. Applique tes modifications directement avec edit_file (ou write_file pour les nouveaux fichiers) au lieu de me demander de copier-coller.
+4. Après tes modifications, lance les vérifications/tests avec run_command et vérifie le résultat avec git_status_diff.
+5. Sois concis dans tes réponses et résume simplement les fichiers modifiés.`;
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>France Student IA — MCP IDE Local</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #090d16; color: #e5e7eb; margin: 0; padding: 32px 16px; }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    h1 { font-size: 1.4rem; margin: 0 0 8px; }
+    h2 { font-size: 1rem; margin: 0 0 12px; color: #93c5fd; }
+    p, li { color: #9ca3af; font-size: 0.92rem; line-height: 1.5; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    input, textarea { flex: 1; background: #030712; color: #f9fafb; border: 1px solid #374151; border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 130px; resize: vertical; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    button:hover { background: #1d4ed8; }
+    .badge { display: inline-block; background: #064e3b; color: #6ee7b7; border-radius: 999px; padding: 3px 10px; font-size: 0.78rem; font-weight: 600; }
+    .warn { background: #78350f; color: #fde68a; }
+    code { background: #1f2937; padding: 2px 6px; border-radius: 5px; color: #e5e7eb; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <span class="badge ${publicUrl ? '' : 'warn'}">${publicUrl ? '● Tunnel HTTPS actif' : '● Mode local uniquement (pas de tunnel)'}</span>
+      <h1>France Student IA — MCP IDE Local</h1>
+      <p>Workspace actif : <code>${escapeHtml(config.workspace)}</code> · Mode commandes : <code>${escapeHtml(config.commandMode)}</code></p>
+      <p style="margin-bottom:0">Cette page n’est accessible que depuis ton PC (bloquée sur le tunnel public).</p>
+    </div>
+
+    <div class="card">
+      <h2>1. À coller dans France Student IA → Paramètres → MCP</h2>
+      <p><strong>Nom du serveur :</strong></p>
+      <div class="row">
+        <input id="name" readonly value="mon_ide_local" />
+        <button onclick="copyEl('name', this)">Copier</button>
+      </div>
+      <p style="margin-top:14px"><strong>URL du serveur (Étape 1) :</strong></p>
+      <div class="row">
+        <input id="url" readonly value="${escapeHtml(sseUrl)}" />
+        <button onclick="copyEl('url', this)">Copier</button>
+      </div>
+      <p style="margin-top:14px"><strong>Bearer Token (Étape 2 — Authentification) :</strong></p>
+      <div class="row">
+        <input id="token" readonly value="${escapeHtml(config.token)}" />
+        <button onclick="copyEl('token', this)">Copier</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Instructions personnalisées (optionnel, recommandé)</h2>
+      <p>Crée un Projet dans France Student IA et colle ce texte pour qu’il modifie tes fichiers automatiquement :</p>
+      <textarea id="prompt" readonly>${escapeHtml(systemPrompt)}</textarea>
+      <div class="row" style="justify-content:flex-end">
+        <button onclick="copyEl('prompt', this)">Copier le prompt</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    function copyEl(id, btn) {
+      const el = document.getElementById(id);
+      navigator.clipboard.writeText(el.value);
+      const old = btn.textContent;
+      btn.textContent = 'Copié !';
+      setTimeout(() => btn.textContent = old, 1500);
+    }
+  </script>
+</body>
+</html>`);
+});
+
 // ============================================================
 // 1. Legacy MCP SSE Transport (GET /sse + POST /messages)
 // ============================================================

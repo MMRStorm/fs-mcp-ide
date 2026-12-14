@@ -9,7 +9,8 @@
   },
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node src/launch.js",
+    "server": "node src/server.js",
     "test": "node test-mcp.mjs"
   },
   "dependencies": {
